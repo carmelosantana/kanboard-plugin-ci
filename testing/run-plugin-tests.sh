@@ -126,7 +126,8 @@ BOOTSTRAP_EOF
 # Kanboard's AssetHelper still stats assets at <kanboard-src>/plugins/<Name>/..., ignoring
 # PLUGINS_DIR, so missing links there are created too. Existing ones are never repointed:
 # other sessions share them. A path run whose plugin adds a new asset file therefore needs
-# that file in the checkout <kanboard-src>/plugins/<Name> points at.
+# that file in the checkout <kanboard-src>/plugins/<Name> points at, or a private KB_SRC copy
+# (README: "Testing a worktree that adds assets").
 RUN_DIR="$(mktemp -d)"
 trap 'rm -rf "$RUN_DIR"' EXIT
 PLUGINS_DIR="${RUN_DIR}/plugins"

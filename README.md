@@ -69,6 +69,26 @@ Environment overrides: `PLUGINS_ROOT` (where plugin checkouts live), `KB_SRC` (t
 source), `LOG_DIR` (`--all` logs), and `ACCESS_MAP_WAIVERS`, a JSON file with more access-map
 waivers in the same `{name, parties, reason}` shape as the built-in list.
 
+### Testing a worktree that adds assets
+
+`testing/run-plugin-tests.sh <path>` runs a plugin from another checkout, such as a git
+worktree. Classes and templates load from that path. Assets don't: Kanboard's `AssetHelper`
+looks for them under `<KB_SRC>/plugins/<Name>`, and that shared link points at the main
+checkout. The runner never repoints it, because other sessions use it. A CSS or JS file that
+only the worktree has is reported missing.
+
+Give the run a private Kanboard copy with `KB_SRC`, and drop the copied link so the path run
+creates it, pointing at the worktree:
+
+```bash
+kb="$(mktemp -d)/kanboard-src"
+cp -a testing/kanboard-src "$kb"          # ~55 MB; symlinks stay symlinks
+rm -f "$kb/plugins/MyPlugin"
+KB_SRC="$kb" testing/run-plugin-tests.sh ../.worktrees/my-branch/MyPlugin
+```
+
+Reuse the copy for later runs of the same worktree. Delete it when the branch is merged.
+
 This repo's own tests run in `harness-test.yml`:
 
 ```bash
