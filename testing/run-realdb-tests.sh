@@ -2,9 +2,13 @@
 # run-realdb-tests.sh — Run one plugin's PHPUnit suite against a real MariaDB or Postgres.
 #
 # Usage:
-#   testing/run-realdb-tests.sh <PluginName> mariadb|postgres
+#   testing/run-realdb-tests.sh <PluginName> mariadb|postgres [<commit>]
 #
 # The plugin is <PLUGINS_ROOT>/<PluginName>; PLUGINS_ROOT and KB_SRC default as in run-plugin-tests.sh.
+# With <commit> (a SHA or any rev of the plugin repo) the suite runs against a git archive of that commit extracted into
+# scratch, so edits made in the worktree while a long run is in flight cannot change what it tests; the run prints the
+# full SHA ("source: commit <sha>"). Pass the SHA you will cite as evidence. Without it the live worktree is mounted
+# and the run prints "source: worktree (unpinned, HEAD <sha>, clean|dirty)".
 #
 # Starts a throwaway database container (official image, pinned by digest, data on tmpfs, no host files mounted) and
 # runs testing/run-plugin-tests.sh <PluginName> with DB_DRIVER=mysql|postgres in a throwaway PHP container built
@@ -48,9 +52,27 @@ KB_IMAGE="${KB_IMAGE:-}"
 MARIADB_IMAGE='mariadb:11.4@sha256:611a2fcc5fa7c6ceb8644c6f74b25ede004ff6c3a6b38c8f8c23d3bbf6c26430'
 POSTGRES_IMAGE='postgres:17-alpine@sha256:eee6c6e1b0894fa4fe0075eb054af9fd1cf39a35321c2d4110626cfe506411fb'
 
+COMMIT="${3:-}"
+
 if [[ -z "$PLUGIN" || ! -f "${PLUGINS_ROOT}/${PLUGIN}/plugin.json" || ! "$ENGINE" =~ ^(mariadb|postgres)$ ]]; then
-  echo "Usage: $0 <PluginName> mariadb|postgres"
+  echo "Usage: $0 <PluginName> mariadb|postgres [<commit>]"
   exit 1
+fi
+
+# What the suite container mounts as the plugin: the worktree, or (with a commit) its archive in scratch, below.
+plugin_dir="${PLUGINS_ROOT}/${PLUGIN}"
+plugin_src="$plugin_dir"
+if [[ -n "$COMMIT" ]]; then
+  sha="$(git -C "$plugin_dir" rev-parse --verify --quiet "${COMMIT}^{commit}" 2>/dev/null)" || {
+    echo "ERROR: $COMMIT is not a commit in ${PLUGIN}'s repository." >&2
+    exit 1
+  }
+  source_label="commit $sha (git archive)"
+elif head_sha="$(git -C "$plugin_dir" rev-parse --verify --quiet HEAD 2>/dev/null)"; then
+  [[ -z "$(git -C "$plugin_dir" status --porcelain 2>/dev/null)" ]] && state=clean || state=dirty
+  source_label="worktree (unpinned, HEAD $head_sha, $state)"
+else
+  source_label="worktree (unpinned, not a git checkout)"
 fi
 
 id="realdb-$$-$RANDOM"
@@ -65,6 +87,13 @@ cleanup() {
   rm -rf "$scratch"
 }
 trap cleanup EXIT
+
+if [[ -n "$COMMIT" ]]; then
+  plugin_src="${scratch}/plugin"
+  mkdir "$plugin_src"
+  git -C "$plugin_dir" archive --format=tar "$sha" | tar -x -C "$plugin_src"
+fi
+echo "source: $source_label"
 
 # An explicit --subnet first (the host's default pools can be fully subnetted), then random neighbours if another
 # network already holds it, then Docker's default pool as a last resort.
@@ -148,7 +177,9 @@ done
 # Hide git metadata (remotes, logs, config) from the tests: an empty read-only tmpfs over a .git directory, /dev/null
 # over a worktree's .git file.
 hide=()
-for g in "${kb_src}/.git" "${PLUGINS_ROOT}/${PLUGIN}/.git"; do
+git_dirs=("${kb_src}/.git")
+[[ -z "$COMMIT" ]] && git_dirs+=("${plugin_dir}/.git")   # an archive has none
+for g in "${git_dirs[@]}"; do
   if [[ -d "$g" && ! -L "$g" ]]; then hide+=(--mount "type=tmpfs,destination=$g,readonly"); elif [[ -f "$g" ]]; then hide+=(-v "/dev/null:$g:ro"); fi
 done
 
@@ -160,7 +191,7 @@ docker run --rm --name "$php_ctr" --network "$net" --user "$(id -u):$(id -g)" --
   -v "${kb_src}:${kb_src}:ro" \
   -v "${scratch}/plugin-bootstrap.php:${kb_src}/tests/plugin-bootstrap.php:rw" \
   -v "${scratch}/.phpunit.result.cache:${kb_src}/tests/.phpunit.result.cache:rw" \
-  -v "${PLUGINS_ROOT}/${PLUGIN}:${PLUGINS_ROOT}/${PLUGIN}:ro" "${hide[@]}" \
+  -v "${plugin_src}:${plugin_dir}:ro" "${hide[@]}" \
   -e HOME=/tmp -e PLUGINS_ROOT="$PLUGINS_ROOT" -e KB_SRC="$KB_SRC" -e HARNESS_ROOT="$HARNESS_ROOT" "${env[@]}" \
   -w "$PLUGINS_ROOT" "$php_image" -c "$preflight"' && exec "$0" "$1"' \
   "${HARNESS_ROOT}/testing/run-plugin-tests.sh" "$PLUGIN"

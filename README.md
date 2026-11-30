@@ -62,8 +62,12 @@ composer install -d testing/kanboard-src
 
 testing/run-plugin-tests.sh MyPlugin        # one suite
 testing/run-plugin-tests.sh --all           # every suite, then a pass/fail table
-testing/run-realdb-tests.sh MyPlugin postgres
+testing/run-realdb-tests.sh MyPlugin postgres "$(git -C MyPlugin rev-parse HEAD)"
 ```
+
+Give `run-realdb-tests.sh` a commit when its result is evidence: it tests a `git archive` of that
+commit in scratch and prints `source: commit <sha>`, so edits to the worktree during a long run
+don't change what was tested. Without one it mounts the live worktree and says so.
 
 Environment overrides: `PLUGINS_ROOT` (where plugin checkouts live), `KB_SRC` (the Kanboard
 source), `LOG_DIR` (`--all` logs), and `ACCESS_MAP_WAIVERS`, a JSON file with more access-map
