@@ -88,6 +88,9 @@ jobs:
           done < requires.txt
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
+      - name: Shared test fixtures are current
+        run: harness/testing/check-shared-fixtures.sh "plugins/${{ steps.layout.outputs.name }}"
+
       - name: PHPUnit
         env:
           PLUGINS_ROOT: plugins

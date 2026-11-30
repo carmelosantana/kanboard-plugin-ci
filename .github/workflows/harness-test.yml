@@ -54,6 +54,11 @@ jobs:
       - name: run-realdb-tests.test.sh
         run: testing/run-realdb-tests.test.sh
 
+      - name: ipv4-in-ipv6 vectors and check-shared-fixtures.sh
+        run: |
+          node --test testing/fixtures/ipv4-in-ipv6-vectors.test.ts
+          testing/check-shared-fixtures.test.sh
+
       - name: access-map-guard.test.ts
         run: node --test testing/access-map-guard.test.ts
 
