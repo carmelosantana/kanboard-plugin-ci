@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # package.sh <PluginDir> <OutDir>
 # Build a Kanboard-plugin release zip whose single top-level folder is the
-# plugin.json name, excluding dev-only paths (Test/, .git/). Prints the artifact path.
+# plugin.json name, leaving out what plugin-release.yml leaves out (release-excludes.sh;
+# SHIP_DOCS=true keeps docs/). Prints the artifact path.
 set -euo pipefail
 
 SRC="${1:?usage: package.sh <PluginDir> <OutDir>}"
@@ -20,7 +21,8 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
 # Copy the plugin under a top-level folder = plugin name, excluding dev paths.
-rsync -a --exclude '.git' --exclude 'Test' --exclude '.DS_Store' "$SRC/" "$STAGE/$NAME/"
+mapfile -t EXCLUDES < <("$(dirname "$0")/release-excludes.sh" $([ "${SHIP_DOCS:-}" = true ] && echo --ship-docs))
+rsync -a "${EXCLUDES[@]/#/--exclude=}" "$SRC/" "$STAGE/$NAME/"
 
 ARTIFACT="$OUT/${NAME}-${VERSION}.zip"
 rm -f "$ARTIFACT"

@@ -28,13 +28,16 @@ jobs:
           path: self
           persist-credentials: false
 
-      # plugin-meta.sh from this workflow's own commit validates the name and version before they become paths.
+      # plugin-meta.sh from this workflow's own commit validates the name and version before they become paths;
+      # release-excludes.sh is the one list of paths the zip leaves out (release-preflight.sh scans the same set).
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           path: harness
-          sparse-checkout: scripts/plugin-meta.sh
+          sparse-checkout: |
+            scripts/plugin-meta.sh
+            scripts/release-excludes.sh
           sparse-checkout-cone-mode: false
           persist-credentials: false
 
@@ -59,8 +62,7 @@ jobs:
           # zip follows symlinks, so one would put whatever it points at into the release.
           LINKS=$(find . -path ./.git -prune -o -type l -print)
           if [ -n "$LINKS" ]; then echo "::error::symlinks would be followed into the zip: $LINKS"; exit 1; fi
-          EXCLUDES=(.git .github Test testing tools prototype research_notes local .claude .superpowers .DS_Store .gitignore)
-          [ "$SHIP_DOCS" = "true" ] || EXCLUDES+=(docs)
+          mapfile -t EXCLUDES < <(bash "$GITHUB_WORKSPACE/harness/scripts/release-excludes.sh" $([ "$SHIP_DOCS" = "true" ] && echo --ship-docs))
           STAGE=$(mktemp -d)
           ZIP="$GITHUB_WORKSPACE/${NAME}-${VERSION}.zip"
           mkdir "$STAGE/$NAME"

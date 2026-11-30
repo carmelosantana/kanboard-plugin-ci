@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for release-preflight.sh: the ship set (tracked files at HEAD, packaged as package.sh does) is leak-scanned,
+# Tests for release-preflight.sh: the ship set (tracked files at HEAD, with plugin-release.yml's excludes) is leak-scanned,
 # and every requires/recommends min_version must be met by the release the directory feed lists.
 # Usage: scripts/release-preflight.test.sh
 set -uo pipefail
@@ -29,6 +29,7 @@ expect 0 "a clean ship set with released dependencies passes" "preflight: Demo 1
 
 echo 'see /home/alice/notes.md' > "$T/Demo/scratch.md"   # untracked: not in the ship set
 expect 0 "untracked files are not scanned" ""
+rm "$T/Demo/scratch.md"
 
 echo 'see /home/alice/notes.md' > "$T/Demo/NOTES.md"; commit notes
 expect 1 "a tracked home path fails and names the file" "Demo/NOTES.md:1: home path: /home/alice/"
@@ -44,6 +45,16 @@ for case in "token|tok.txt|key $fake_tok|token: ghp_xx…" "artifact link|art.md
   g rm -q "$file"; commit "rm $rule"
 done
 
+# The ship set is plugin-release.yml's: docs/ and the dev paths stay out unless the plugin's release.yml ships docs.
+mkdir -p "$T/Demo/docs" "$T/Demo/testing" "$T/Demo/.claude"
+echo 'plan at /home/alice/plan.md' > "$T/Demo/docs/plan.md"
+echo 'x /home/alice/y' > "$T/Demo/testing/run.sh"; echo 'x /home/alice/y' > "$T/Demo/.claude/notes.md"; commit dev-paths
+expect 0 "docs/, testing/ and .claude/ are left out like the release zip" ""
+mkdir -p "$T/Demo/.github/workflows"
+printf 'jobs:\n  release:\n    with:\n      ship-docs: true\n' > "$T/Demo/.github/workflows/release.yml"; commit ship-docs
+expect 1 "a plugin whose release.yml ships docs has docs/ scanned" "docs/plan.md:1: home path"
+g rm -rq docs testing .claude .github; commit rm-dev
+
 echo 'host plex-box.example' > "$T/Demo/README.md"; commit readme
 printf '# my LAN\nplex-box.example\n' > "$T/deny.txt"
 expect 1 "a literal from LEAK_DENY_FILE fails" "denied literal: plex-box.example" LEAK_DENY_FILE="$T/deny.txt"
@@ -53,5 +64,14 @@ expect 1 "a recommends min_version above the listed release fails" "older than m
 
 echo '{ "name": "Demo", "version": "1.0.0", "requires": [ { "plugin": "Missing" } ] }' > "$T/Demo/plugin.json"; commit req
 expect 1 "an unlisted requires fails" "Missing: not listed"
+
+# One exclude list: the release workflow, package.sh and this preflight all read release-excludes.sh.
+X="$HERE/release-excludes.sh"
+same() { if [[ "$2" == "$3" ]]; then echo "ok   - $1"; else echo "FAIL - $1"; echo "       got: $2 / want: $3"; fails=$((fails + 1)); fi; }
+same "release-excludes.sh leaves docs out by default" "$("$X" | grep -cx docs)" "1"
+same "release-excludes.sh --ship-docs keeps docs" "$("$X" --ship-docs | grep -cx docs)" "0"
+for f in "$HERE/../.github/workflows/plugin-release.yml" "$HERE/package.sh" "$PRE"; do
+  same "$(basename "$f") reads release-excludes.sh" "$(grep -c 'release-excludes.sh' "$f" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
+done
 
 [[ $fails -eq 0 ]] && echo "all passed" || { echo "$fails failed"; exit 1; }
