@@ -65,6 +65,9 @@ jobs:
       - name: ci-requires.test.sh
         run: testing/ci-requires.test.sh
 
+      - name: release-preflight.test.sh
+        run: scripts/release-preflight.test.sh
+
       - name: package.test.sh
         run: scripts/package.test.sh
 

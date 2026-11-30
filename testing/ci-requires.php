@@ -52,10 +52,13 @@ const REPO_RE = '#^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$#';
 const TAG_RE = '/^v[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$/';
 
 $status = 0;
-// fail(): a required plugin fails the run; a recommended one is a warning and is skipped.
-$fail = static function (array $dep, string $message) use (&$status): void {
-    fwrite(STDERR, ($dep['hard'] ? '' : 'warning (recommends, skipped): ') . $message . "\n");
-    if ($dep['hard']) {
+// fail(): a required plugin fails the run; a recommended one is a warning and is skipped, unless CI_REQUIRES_STRICT=1
+// (scripts/release-preflight.sh): a release must not declare a recommends no released version satisfies.
+$strict = getenv('CI_REQUIRES_STRICT') === '1';
+$fail = static function (array $dep, string $message) use (&$status, $strict): void {
+    $hard = $dep['hard'] || $strict;
+    fwrite(STDERR, ($hard ? '' : 'warning (recommends, skipped): ') . $message . "\n");
+    if ($hard) {
         $status = 1;
     }
 };

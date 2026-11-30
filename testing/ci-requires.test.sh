@@ -51,4 +51,9 @@ done
 echo '{ "recommends": [ { "plugin": "Opt" } ], "requires": [ { "plugin": "Ok" } ] }' > "$T/f.json"
 check "an unsafe recommends is skipped, the rest printed" "$(php "$HERE/ci-requires.php" "$T/f.json" "$T/evil-feed.json" 2>/dev/null)" "Ok https://github.com/acme/ok.git v1.0.0"
 
+# CI_REQUIRES_STRICT=1 (the release preflight): a recommends problem fails like a requires one.
+CI_REQUIRES_STRICT=1 php "$HERE/ci-requires.php" "$T/a.json" "$T/feed.json" >/dev/null 2>"$T/err"; rc=$?
+check "strict: an unlisted recommends fails" "$rc" "1"
+check "strict: no 'skipped' wording" "$(grep -c 'skipped' "$T/err")" "0"
+
 [[ $fails -eq 0 ]] && echo "ci-requires.test.sh PASS" || { echo "ci-requires.test.sh: $fails failed"; exit 1; }
