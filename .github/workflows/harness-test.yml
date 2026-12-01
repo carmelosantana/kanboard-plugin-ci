@@ -51,6 +51,9 @@ jobs:
       - name: run-plugin-tests.test.sh
         run: testing/run-plugin-tests.test.sh
 
+      - name: run-realdb-tests.test.sh
+        run: testing/run-realdb-tests.test.sh
+
       - name: access-map-guard.test.ts
         run: node --test testing/access-map-guard.test.ts
 

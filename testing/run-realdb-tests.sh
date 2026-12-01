@@ -10,7 +10,7 @@
 # runs testing/run-plugin-tests.sh <PluginName> with DB_DRIVER=mysql|postgres in a throwaway PHP container built
 # from the kb-suite dev image (stock Kanboard plus sodium; it has pdo_mysql and pdo_pgsql, which the host PHP may
 # lack) plus php84-tokenizer and opcache.save_comments=1 for PHPUnit. Both share an internal Docker network (no route out)
-# and are removed afterwards. Only testing/run-plugin-tests.sh, the Kanboard source (KB_SRC) and the plugin are mounted, all
+# and are removed afterwards (both run with --rm; cleanup only stops them, so nothing calls `docker rm`). Only testing/run-plugin-tests.sh, the Kanboard source (KB_SRC) and the plugin are mounted, all
 # read-only (so is kanboard-src/.git: nothing in the container can plant a hook that later runs on the host). The
 # paths a run regenerates, kanboard-src/tests/plugin-bootstrap.php and PHPUnit's tests/.phpunit.result.cache, are
 # throwaway host files mounted over them. The .git metadata of Kanboard and the plugin is hidden behind empty read-only
@@ -19,6 +19,10 @@
 # properties only; keep other credentials out of the plugin and Kanboard trees. Exit code: the suite's (97: preflight).
 #
 # Env: KB_IMAGE (default: built here from testing/Dockerfile.sodium, whose base is pinned by digest).
+#      REALDB_REBUILD=1: rebuild the images even when they exist. Otherwise each image is built only when missing: its
+#      tag carries a hash of what it is built from (Dockerfile.sodium; the PHP layer plus KB_IMAGE's image id), so a
+#      changed Dockerfile gets a new image. Skipping the build matters in sandboxes: even a cached `docker build`
+#      writes ~/.docker/buildx, which a sandbox may mount read-only.
 #      REALDB_TIMEOUT (default 1800): seconds before the test container is killed. The container is also capped at
 #      2 CPUs, 2 GB of memory (no extra swap) and 1024 processes, so a hostile or runaway suite cannot take the host down.
 #      REALDB_SUBNET (default 10.213.77.0/24): the test network's private subnet, given explicitly so the run works
@@ -59,9 +63,15 @@ db="$id-db"
 php_ctr="$id-php"
 password="$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
 scratch="$(mktemp -d)"
+# Both containers run with --rm, so stopping them removes them (and their anonymous volumes); the network can go once
+# the daemon has finished, hence the retries.
 cleanup() {
-  docker rm -f -v "$php_ctr" "$db" >/dev/null 2>&1 || true
-  docker network rm "$net" >/dev/null 2>&1 || true
+  docker stop --time 2 "$php_ctr" "$db" >/dev/null 2>&1 || true
+  for _ in $(seq 1 20); do
+    docker network rm "$net" >/dev/null 2>&1 && break
+    docker network inspect "$net" >/dev/null 2>&1 || break
+    sleep 0.25
+  done
   rm -rf "$scratch"
 }
 trap cleanup EXIT
@@ -91,13 +101,13 @@ if [[ -z "$created" ]]; then
   exit 1
 fi
 if [[ "$ENGINE" == mariadb ]]; then
-  docker run -d --name "$db" --network "$net" --tmpfs /var/lib/mysql:rw \
+  docker run -d --rm --name "$db" --network "$net" --tmpfs /var/lib/mysql:rw \
     -e MARIADB_ROOT_PASSWORD="$password" -e MARIADB_DATABASE=kanboard_unit_test "$MARIADB_IMAGE" >/dev/null
   ready=(healthcheck.sh --connect --innodb_initialized)
   env=(-e DB_DRIVER=mysql -e DB_HOSTNAME="$db" -e DB_USERNAME=root -e DB_PASSWORD="$password")
 else
   # Kanboard's units.postgres.xml fixes the user and password to postgres; the server is reachable only on $net.
-  docker run -d --name "$db" --network "$net" --tmpfs /var/lib/postgresql/data:rw \
+  docker run -d --rm --name "$db" --network "$net" --tmpfs /var/lib/postgresql/data:rw \
     -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=kanboard_unit_test "$POSTGRES_IMAGE" >/dev/null
   ready=(pg_isready -U postgres -h 127.0.0.1)
   env=(-e DB_DRIVER=postgres -e DB_HOSTNAME="$db")
@@ -109,20 +119,28 @@ done
 docker exec "$db" "${ready[@]}" >/dev/null
 echo "$ENGINE ready ($([[ "$ENGINE" == mariadb ]] && echo "$MARIADB_IMAGE" || echo "$POSTGRES_IMAGE")); running $PLUGIN with DB_DRIVER=${env[1]#DB_DRIVER=}"
 
-# The Kanboard-plus-sodium base, unless KB_IMAGE names one: built from stdin (no build context).
+# build_once <tag> <dockerfile text>: build from stdin (no build context) unless the tag exists or REALDB_REBUILD=1.
+build_once() {
+  if [[ "${REALDB_REBUILD:-}" != 1 ]] && docker image inspect "$1" >/dev/null 2>&1; then return; fi
+  docker build -q -t "$1" - <<<"$2" >/dev/null
+}
+hash12() { sha256sum | cut -c1-12; }
+
+# The Kanboard-plus-sodium base, unless KB_IMAGE names one.
 if [[ -z "$KB_IMAGE" ]]; then
-  KB_IMAGE=realdb-kb-sodium:local
-  docker build -q -t "$KB_IMAGE" - < "${HARNESS_ROOT}/testing/Dockerfile.sodium" >/dev/null
+  sodium="$(cat "${HARNESS_ROOT}/testing/Dockerfile.sodium")"
+  KB_IMAGE="realdb-kb-sodium:$(hash12 <<<"$sodium")"
+  build_once "$KB_IMAGE" "$sodium"
 fi
 
 # PHPUnit needs ext-tokenizer, which the Kanboard image leaves out (Alpine package, same repository as php84-sodium),
 # and doc comments: the image sets opcache.save_comments=0, which hides @dataProvider from PHPUnit. No memory cap: the
 # image's 128M is a web-request limit, and big suites (Steward peaks near 118 MB) outgrow it.
-php_image=realdb-php:local
-docker build -q -t "$php_image" - >/dev/null <<DOCKERFILE
-FROM $KB_IMAGE
-RUN apk add --no-cache php84-tokenizer && printf 'opcache.save_comments=1\\nmemory_limit=-1\\n' > /etc/php84/conf.d/zz-realdb-tests.ini
-DOCKERFILE
+php_dockerfile="FROM $KB_IMAGE
+RUN apk add --no-cache php84-tokenizer && printf 'opcache.save_comments=1\\nmemory_limit=-1\\n' > /etc/php84/conf.d/zz-realdb-tests.ini"
+# KB_IMAGE's id joins the hash, so a rebuilt KB_IMAGE under the same name gets a new PHP image too.
+php_image="realdb-php:$(printf '%s\n%s' "$php_dockerfile" "$(docker image inspect --format '{{.Id}}' "$KB_IMAGE" 2>/dev/null)" | hash12)"
+build_once "$php_image" "$php_dockerfile"
 
 # Preflight, inside the PHP container before the suite: no .env file is visible (no file named .env, .env.<x> or
 # <x>.env under any mounted root: plugins, harness, Kanboard source; only names are listed, nothing is read, and a scan

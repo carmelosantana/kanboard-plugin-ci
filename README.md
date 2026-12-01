@@ -69,6 +69,13 @@ Environment overrides: `PLUGINS_ROOT` (where plugin checkouts live), `KB_SRC` (t
 source), `LOG_DIR` (`--all` logs), and `ACCESS_MAP_WAIVERS`, a JSON file with more access-map
 waivers in the same `{name, parties, reason}` shape as the built-in list.
 
+`run-realdb-tests.sh` builds its two images (`realdb-kb-sodium:<hash>`, `realdb-php:<hash>`) only
+when they are missing; the tag hashes what each is built from, so editing `Dockerfile.sodium`
+gets a fresh image. `REALDB_REBUILD=1` forces a rebuild (say, to pick up a newer `apk upgrade`).
+It never calls `docker rm`: both containers run with `--rm` and cleanup stops them, then removes
+the network. Both choices let it run unmodified in a sandbox such as Codex's, where
+`~/.docker/buildx` is read-only and `docker rm` counts as destructive.
+
 ### Testing a worktree that adds assets
 
 `testing/run-plugin-tests.sh <path>` runs a plugin from another checkout, such as a git
@@ -93,6 +100,7 @@ This repo's own tests run in `harness-test.yml`:
 
 ```bash
 testing/run-plugin-tests.test.sh
+testing/run-realdb-tests.test.sh                # fake docker on PATH, no daemon
 node --test testing/access-map-guard.test.ts    # Node 22.18+
 testing/ci-requires.test.sh
 scripts/package.test.sh
