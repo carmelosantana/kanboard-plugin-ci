@@ -54,6 +54,9 @@ jobs:
       - name: run-realdb-tests.test.sh
         run: testing/run-realdb-tests.test.sh
 
+      - name: run-realdb-tests.sandbox.test.sh
+        run: testing/run-realdb-tests.sandbox.test.sh
+
       - name: ipv4-in-ipv6 vectors and check-shared-fixtures.sh
         run: |
           node --test testing/fixtures/ipv4-in-ipv6-vectors.test.ts
