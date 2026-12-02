@@ -63,6 +63,7 @@ git clone --depth 1 --branch v1.2.47 https://github.com/kanboard/kanboard.git te
 composer install -d testing/kanboard-src
 
 testing/run-plugin-tests.sh MyPlugin        # one suite
+testing/run-plugin-tests.sh MyPlugin --filter testName   # only matching tests; no match fails
 testing/run-plugin-tests.sh --all           # every suite, then a pass/fail table
 testing/run-realdb-tests.sh MyPlugin postgres "$(git -C MyPlugin rev-parse HEAD)"
 ```
