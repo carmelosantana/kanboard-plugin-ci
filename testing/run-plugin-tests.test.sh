@@ -216,4 +216,37 @@ else
   fail "--all fails when it finds no plugins (rc=$rc)" "$out"
 fi
 
+# 11. --filter reaches PHPUnit in single-plugin mode (Kanboard #7807): only the named test runs.
+out="$(run RptFixture --filter testBPasses)"; rc=$?
+if [[ $rc -eq 0 ]] && grep -qE 'OK \(1 test, 1 assertion\)' <<<"$out" && grep -q 'Filter        : testBPasses' <<<"$out"; then
+  pass "--filter runs only the matching test (rc=$rc)"
+else
+  fail "--filter runs only the matching test (rc=$rc)" "$out"
+fi
+out="$(run "$TMP/wt/fixture-branch" --filter=testMarker)"; rc=$?
+if [[ $rc -eq 0 ]] && grep -qE 'OK \(1 test, 1 assertion\)' <<<"$out"; then
+  pass "--filter=X works with a path argument (rc=$rc)"
+else
+  fail "--filter=X works with a path argument (rc=$rc)" "$out"
+fi
+
+# 12. A filter that matches nothing fails instead of a green "No tests executed!".
+out="$(run RptFixture --filter testNoSuchName)"; rc=$?
+if [[ $rc -ne 0 ]] && grep -q 'matched no tests' <<<"$out"; then
+  pass "a filter matching no tests fails (rc=$rc)"
+else
+  fail "a filter matching no tests fails (rc=$rc)" "$out"
+fi
+
+# 13. Anything else after the plugin is refused, not silently dropped.
+for args in "RptFixture --bogus" "RptFixture extra" "RptFixture --filter" "--all --filter testBPasses"; do
+  # shellcheck disable=SC2086
+  out="$(run $args)"; rc=$?
+  if [[ $rc -eq 2 ]] && grep -q 'ERROR:' <<<"$out" && ! grep -q 'Tests:' <<<"$out"; then
+    pass "refuses '$args' (rc=$rc)"
+  else
+    fail "refuses '$args' (rc=$rc)" "$out"
+  fi
+done
+
 [[ $fails -eq 0 ]] && echo "run-plugin-tests.test.sh PASS" || { echo "run-plugin-tests.test.sh: $fails failed"; exit 1; }

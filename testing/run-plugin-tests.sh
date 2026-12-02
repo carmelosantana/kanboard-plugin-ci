@@ -3,6 +3,9 @@
 #
 # Usage (from repo root):
 #   ./testing/run-plugin-tests.sh <PluginName>   # one suite, PHPUnit output as-is
+#   ./testing/run-plugin-tests.sh <PluginName|path> --filter <pattern>
+#                                                # only the matching tests (PHPUnit --filter);
+#                                                # a pattern matching nothing fails
 #   ./testing/run-plugin-tests.sh <path>         # one suite from another checkout of a
 #                                                # plugin (a git worktree, a scratch clone)
 #   ./testing/run-plugin-tests.sh --all          # every suite to completion, then a
@@ -75,7 +78,7 @@ discover_plugins() {
 mapfile -t PLUGINS < <(discover_plugins)
 
 usage() {
-  echo "Usage: $0 <PluginName> | --all | --list"
+  echo "Usage: $0 <PluginName|path> [--filter <pattern>] | --all | --list"
   echo "Plugins found under ${PLUGINS_ROOT}: ${PLUGINS[*]:-none}"
 }
 
@@ -84,6 +87,21 @@ case "$ARG" in
   "" | -h | --help) usage; [[ -z "$ARG" ]] && exit 1; exit 0 ;;
   --list) printf '%s\n' "${PLUGINS[@]}"; exit 0 ;;
 esac
+
+# Only --filter may follow a single plugin; anything else is refused, never dropped.
+FILTER=""
+shift
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --filter) [[ -n "${2:-}" ]] || { echo "ERROR: --filter needs a pattern"; exit 2; }
+              FILTER="$2"; shift 2 ;;
+    --filter=?*) FILTER="${1#--filter=}"; shift ;;
+    *) echo "ERROR: unknown argument '$1' (only --filter <pattern> may follow a plugin)"; usage; exit 2 ;;
+  esac
+done
+if [[ -n "$FILTER" && "$ARG" == "--all" ]]; then
+  echo "ERROR: --filter runs one plugin's suite; it does not combine with --all"; exit 2
+fi
 
 # ── Check kanboard-src is present ─────────────────────────────────────────────
 if [[ ! -f "$PHPUNIT" ]]; then
@@ -141,7 +159,7 @@ for p in "${PLUGINS[@]}"; do ln -s "${PLUGINS_ROOT}/${p}" "${PLUGINS_DIR}/${p}";
 
 run_suite() {
   ( cd "$KB_SRC" && PLUGINS_DIR="$PLUGINS_DIR" "$PHPUNIT" --bootstrap "$BOOTSTRAP" -c "$CONFIG" \
-      "$PLUGINS_DIR/$1/Test/" --no-coverage )
+      "$PLUGINS_DIR/$1/Test/" --no-coverage ${FILTER:+--filter "$FILTER"} )
 }
 
 SRC=""
@@ -172,9 +190,22 @@ if [[ "$ARG" != "--all" ]]; then
   echo "Running tests for plugin: ${ARG}"
   [[ -n "$SRC" ]] && echo "  Source        : ${SRC}"
   echo "  Kanboard root : ${KB_SRC}"
+  [[ -n "$FILTER" ]] && echo "  Filter        : ${FILTER}"
   echo ""
-  run_suite "$ARG"
-  exit $?
+  if [[ -z "$FILTER" ]]; then
+    run_suite "$ARG"
+    exit $?
+  fi
+  # PHPUnit 9 exits 0 on "No tests executed!", so a misspelled filter would pass.
+  set +e
+  run_suite "$ARG" | tee "${RUN_DIR}/phpunit.out"
+  rc=${PIPESTATUS[0]}
+  set -e
+  if grep -q 'No tests executed' "${RUN_DIR}/phpunit.out"; then
+    echo "ERROR: --filter '${FILTER}' matched no tests in ${ARG}"
+    exit 1
+  fi
+  exit "$rc"
 fi
 
 # ── --all: every suite to completion, then a table ────────────────────────────
