@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+WORKFLOW="$ROOT/.github/workflows/plugin-test.yml"
+
+python3 - "$WORKFLOW" <<'PY'
+from pathlib import Path
+import sys
+
+workflow = Path(sys.argv[1]).read_text()
+
+required = {
+    "matrix strategy": "strategy:",
+    "PHP version matrix": "php-version: ['8.5', '8.6']",
+    "caller-compatible baseline": "php-version: ${{ inputs.php-version }}",
+    "matrix-selected setup": "php-version: ${{ matrix.php-version }}",
+}
+
+missing = [name for name, text in required.items() if text not in workflow]
+if missing:
+    raise SystemExit("plugin-test workflow missing: " + ", ".join(missing))
+
+print("plugin-test-workflow.test.sh PASS")
+PY
