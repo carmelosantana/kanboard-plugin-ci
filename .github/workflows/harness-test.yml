@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           repository: kanboard/kanboard
-          ref: v1.2.47
+          ref: v1.2.58
           path: testing/kanboard-src
           persist-credentials: false
 

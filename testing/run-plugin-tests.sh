@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run-plugin-tests.sh — Run plugin PHPUnit suites against Kanboard v1.2.47 core.
+# run-plugin-tests.sh — Run plugin PHPUnit suites against Kanboard v1.2.58 core.
 #
 # Usage (from repo root):
 #   ./testing/run-plugin-tests.sh <PluginName>   # one suite, PHPUnit output as-is
@@ -32,7 +32,7 @@
 #   DB_DRIVER     sqlite (default), mysql or postgres: the Kanboard units config to use
 #
 # One-time local setup:
-#   git clone --depth 1 --branch v1.2.47 https://github.com/kanboard/kanboard.git testing/kanboard-src
+#   git clone --depth 1 --branch v1.2.58 https://github.com/kanboard/kanboard.git testing/kanboard-src
 #   composer install -d testing/kanboard-src
 
 set -euo pipefail
@@ -107,7 +107,7 @@ fi
 if [[ ! -f "$PHPUNIT" ]]; then
   echo "ERROR: ${PHPUNIT} not found."
   echo "Run once:"
-  echo "  git clone --depth 1 --branch v1.2.47 https://github.com/kanboard/kanboard.git ${KB_SRC}"
+  echo "  git clone --depth 1 --branch v1.2.58 https://github.com/kanboard/kanboard.git ${KB_SRC}"
   echo "  composer install -d ${KB_SRC}"
   exit 1
 fi
@@ -159,7 +159,7 @@ for p in "${PLUGINS[@]}"; do ln -s "${PLUGINS_ROOT}/${p}" "${PLUGINS_DIR}/${p}";
 
 run_suite() {
   ( cd "$KB_SRC" && PLUGINS_DIR="$PLUGINS_DIR" "$PHPUNIT" --bootstrap "$BOOTSTRAP" -c "$CONFIG" \
-      "$PLUGINS_DIR/$1/Test/" --no-coverage ${FILTER:+--filter "$FILTER"} )
+      "$PLUGINS_DIR/$1/Test/" --no-coverage --colors=never ${FILTER:+--filter "$FILTER"} )
 }
 
 SRC=""

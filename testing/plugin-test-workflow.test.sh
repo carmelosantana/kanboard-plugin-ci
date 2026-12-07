@@ -15,6 +15,9 @@ required = {
     "PHP version matrix": "php-version: ['8.5', '8.6']",
     "caller-compatible baseline": "php-version: ${{ inputs.php-version }}",
     "matrix-selected setup": "php-version: ${{ matrix.php-version }}",
+    "Node runtime setup": "uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
+    "Node 22.18+ runtime": "node-version: '22.18'",
+    "current Kanboard baseline": "default: 'v1.2.58'",
 }
 
 missing = [name for name, text in required.items() if text not in workflow]

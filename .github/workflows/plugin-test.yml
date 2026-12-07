@@ -19,7 +19,7 @@ on:
         default: '8.4'
       kanboard-ref:
         type: string
-        default: 'v1.2.47'
+        default: 'v1.2.58'
 
 permissions:
   contents: read
@@ -68,6 +68,11 @@ jobs:
           ref: ${{ inputs.kanboard-ref }}
           path: kanboard
           persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22.18'
 
       - name: Set up PHP
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
