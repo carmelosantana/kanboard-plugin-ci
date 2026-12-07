@@ -37,7 +37,7 @@ jobs:
           php-version: '8.4'
           extensions: pdo_sqlite, gd, mbstring, zip, intl
           coverage: none
-          tools: composer
+          tools: composer, phpunit:11.5.58
 
       - name: Set up Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -49,12 +49,18 @@ jobs:
         run: composer install -d testing/kanboard-src --no-interaction --no-progress --prefer-dist
 
       - name: run-plugin-tests.test.sh
+        env:
+          PHPUNIT_BIN: phpunit
         run: testing/run-plugin-tests.test.sh
 
       - name: run-realdb-tests.test.sh
+        env:
+          PHPUNIT_BIN: phpunit
         run: testing/run-realdb-tests.test.sh
 
       - name: run-realdb-tests.sandbox.test.sh
+        env:
+          PHPUNIT_BIN: phpunit
         run: testing/run-realdb-tests.sandbox.test.sh
 
       - name: ipv4-in-ipv6 vectors and check-shared-fixtures.sh
