@@ -159,7 +159,7 @@ for p in "${PLUGINS[@]}"; do ln -s "${PLUGINS_ROOT}/${p}" "${PLUGINS_DIR}/${p}";
 
 run_suite() {
   ( cd "$KB_SRC" && PLUGINS_DIR="$PLUGINS_DIR" "$PHPUNIT" --bootstrap "$BOOTSTRAP" -c "$CONFIG" \
-      "$PLUGINS_DIR/$1/Test/" --no-coverage ${FILTER:+--filter "$FILTER"} )
+      "$PLUGINS_DIR/$1/Test/" --no-coverage --colors=never ${FILTER:+--filter "$FILTER"} )
 }
 
 SRC=""
