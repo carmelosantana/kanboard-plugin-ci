@@ -11,7 +11,7 @@ isolation, see [How kanboard-plugin-ci works](https://projects.madeinnewburgh.co
 
 | Path | What it does |
 | --- | --- |
-| `.github/workflows/plugin-test.yml` | Reusable workflow. It checks out Kanboard v1.2.47 and installs its dev dependencies. It then checks out the plugins named in the plugin's `requires` and `recommends`, at the release the [ModMenu directory](https://github.com/carmelosantana/kanboard-modmenu-directory) lists, and runs the plugin's PHPUnit suite. |
+| `.github/workflows/plugin-test.yml` | Reusable workflow. It checks out Kanboard v1.2.58 and installs its dev dependencies. It then checks out the plugins named in the plugin's `requires` and `recommends`, at the release the [ModMenu directory](https://github.com/carmelosantana/kanboard-modmenu-directory) lists, and runs the plugin's PHPUnit suite. |
 | `.github/workflows/plugin-release.yml` | Reusable workflow for a pushed `vX.Y.Z` tag. It checks the tag against `plugin.json`, and against any version still hard-coded in `Plugin.php`. It then builds a zip with a single top-level folder (8 MB cap) and publishes a GitHub release. |
 | `templates/workflows/` | The two short files a plugin repo carries: `test.yml` for PRs and pushes to `main`, and `release.yml` for tags (test, then release). |
 | `scripts/sync-workflows.sh` | Writes those templates into plugin checkouts, pinned to a commit of this repo on `origin/main`. |
@@ -59,7 +59,7 @@ The scripts find plugins and Kanboard in one of two layouts:
 In both layouts, `testing/kanboard-src` holds the Kanboard source.
 
 ```bash
-git clone --depth 1 --branch v1.2.47 https://github.com/kanboard/kanboard.git testing/kanboard-src
+git clone --depth 1 --branch v1.2.58 https://github.com/kanboard/kanboard.git testing/kanboard-src
 composer install -d testing/kanboard-src
 
 testing/run-plugin-tests.sh MyPlugin        # one suite

@@ -19,7 +19,7 @@ on:
         default: '8.4'
       kanboard-ref:
         type: string
-        default: 'v1.2.47'
+        default: 'v1.2.58'
 
 permissions:
   contents: read
