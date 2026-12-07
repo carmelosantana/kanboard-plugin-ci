@@ -18,6 +18,8 @@ required = {
     "Node runtime setup": "uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
     "Node 22.18+ runtime": "node-version: '22.18'",
     "current Kanboard baseline": "default: 'v1.2.58'",
+    "PHPUnit 11 compatibility runner": "tools: composer, phpunit:11.5.58",
+    "selected PHPUnit binary": "PHPUNIT_BIN: phpunit",
 }
 
 missing = [name for name, text in required.items() if text not in workflow]

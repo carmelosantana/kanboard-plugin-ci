@@ -80,7 +80,7 @@ jobs:
           php-version: ${{ matrix.php-version }}
           extensions: pdo_sqlite, gd, mbstring, zip, intl
           coverage: none
-          tools: composer
+          tools: composer, phpunit:11.5.58
 
       - name: Install Kanboard dev dependencies
         run: composer install -d kanboard --no-interaction --no-progress --prefer-dist
@@ -109,6 +109,7 @@ jobs:
           PLUGINS_ROOT: plugins
           KB_SRC: kanboard
           PLUGIN: ${{ steps.layout.outputs.name }}
+          PHPUNIT_BIN: phpunit
         # The runner never stops at the first failure, so PHPUnit's last line is the full
         # count; ci-phpunit.sh writes it to the job summary and keeps PHPUnit's exit status.
         run: KB_SRC="$PWD/$KB_SRC" harness/testing/ci-phpunit.sh "$PLUGIN"

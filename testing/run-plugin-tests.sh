@@ -30,6 +30,7 @@
 #                                               else in PLUGINS_ROOT)
 #   LOG_DIR       --all writes one log per suite here (default: $KB_SRC/test-logs)
 #   DB_DRIVER     sqlite (default), mysql or postgres: the Kanboard units config to use
+#   PHPUNIT_BIN   PHPUnit executable (default: the Kanboard checkout's vendor binary)
 #
 # One-time local setup:
 #   git clone --depth 1 --branch v1.2.58 https://github.com/kanboard/kanboard.git testing/kanboard-src
@@ -61,7 +62,10 @@ for dir in "$HARNESS_ROOT" "$MAIN_ROOT" "$(dirname "$HARNESS_ROOT")" "$(dirname 
 done
 KB_SRC="${KB_SRC:-$default_kb_src}"
 BOOTSTRAP="${KB_SRC}/tests/plugin-bootstrap.php"
-PHPUNIT="${KB_SRC}/vendor/bin/phpunit"
+PHPUNIT="${PHPUNIT_BIN:-${KB_SRC}/vendor/bin/phpunit}"
+if [[ "$PHPUNIT" != */* ]]; then
+  PHPUNIT="$(command -v "$PHPUNIT" || true)"
+fi
 # DB_DRIVER picks Kanboard's units.<driver>.xml (sqlite, mysql or postgres); Kanboard reads DB_HOSTNAME, DB_USERNAME
 # and DB_PASSWORD from the environment too. testing/run-realdb-tests.sh runs a suite on MariaDB or Postgres this way.
 CORE_CONFIG="${KB_SRC}/tests/units.${DB_DRIVER:-sqlite}.xml"
