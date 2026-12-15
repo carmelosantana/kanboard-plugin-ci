@@ -18,7 +18,7 @@ required = {
     "Node runtime setup": "uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0",
     "Node 22.18+ runtime": "node-version: '22.18'",
     "current Kanboard baseline": "default: 'v1.2.58'",
-    "PHPUnit 11 compatibility runner": "tools: composer, phpunit:11.5.58",
+    "Composer 2.11.4 checksum pin": "tools: composer:2.11.4@sha256:564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de, phpunit:11.5.58",
     "selected PHPUnit binary": "PHPUNIT_BIN: phpunit",
 }
 
