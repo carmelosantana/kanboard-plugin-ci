@@ -23,6 +23,24 @@ LIST="$(unzip -Z1 "$TMP/out/DemoPlugin-2.3.4.zip")"
 echo "$LIST" | grep -q '^DemoPlugin/Plugin.php$' || { echo "FAIL: missing DemoPlugin/Plugin.php"; exit 1; }
 echo "$LIST" | grep -q 'Test/' && { echo "FAIL: Test/ should be excluded"; exit 1; }
 
+# Dev folders are left out only at the plugin root: a nested folder with the same name ships
+# (HotDogPress 0.3.0 lost Assets/js/app/tools/ to an unanchored rsync --exclude=tools).
+mkdir -p "$TMP/src/NestPlugin/tools" "$TMP/src/NestPlugin/testing" "$TMP/src/NestPlugin/Assets/js/tools" \
+  "$TMP/src/NestPlugin/Assets/testing" "$TMP/src/NestPlugin/Model/Test" "$TMP/src/NestPlugin/Assets/docs" "$TMP/src/NestPlugin/docs"
+echo '{ "name": "NestPlugin", "version": "1.0.0" }' > "$TMP/src/NestPlugin/plugin.json"
+for f in tools/dev.sh testing/dev.sh docs/plan.md Assets/js/tools/x.js Assets/testing/y.js Model/Test/z.php Assets/docs/help.md; do
+  echo x > "$TMP/src/NestPlugin/$f"
+done
+echo x > "$TMP/src/NestPlugin/Assets/.DS_Store"
+"$HERE/package.sh" "$TMP/src/NestPlugin" "$TMP/out" > /dev/null
+LIST="$(unzip -Z1 "$TMP/out/NestPlugin-1.0.0.zip")"
+for f in Assets/js/tools/x.js Assets/testing/y.js Model/Test/z.php Assets/docs/help.md; do
+  echo "$LIST" | grep -qx "NestPlugin/$f" || { echo "FAIL: nested $f must ship"; exit 1; }
+done
+for f in tools/ testing/ docs/ Assets/.DS_Store; do
+  echo "$LIST" | grep -q "^NestPlugin/$f" && { echo "FAIL: $f must be left out"; exit 1; }
+done
+
 # A symlink in the plugin would make zip store whatever it points at: refuse to build.
 mkdir -p "$TMP/src/LinkPlugin"
 echo '{ "name": "LinkPlugin", "version": "1.0.0" }' > "$TMP/src/LinkPlugin/plugin.json"
