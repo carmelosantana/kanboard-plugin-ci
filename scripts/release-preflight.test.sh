@@ -55,6 +55,11 @@ printf 'jobs:\n  release:\n    with:\n      ship-docs: true\n' > "$T/Demo/.githu
 expect 1 "a plugin whose release.yml ships docs has docs/ scanned" "docs/plan.md:1: home path"
 g rm -rq docs testing .claude .github; commit rm-dev
 
+# A nested folder that shares a dev folder's name ships, so it is scanned.
+mkdir -p "$T/Demo/Assets/js/tools"; echo 'x /home/alice/y' > "$T/Demo/Assets/js/tools/ink.js"; commit nested-tools
+expect 1 "a nested tools/ folder ships and is scanned" "Demo/Assets/js/tools/ink.js:1: home path"
+g rm -rq Assets; commit rm-nested
+
 echo 'host plex-box.example' > "$T/Demo/README.md"; commit readme
 printf '# my LAN\nplex-box.example\n' > "$T/deny.txt"
 expect 1 "a literal from LEAK_DENY_FILE fails" "denied literal: plex-box.example" LEAK_DENY_FILE="$T/deny.txt"
@@ -68,8 +73,8 @@ expect 1 "an unlisted requires fails" "Missing: not listed"
 # One exclude list: the release workflow, package.sh and this preflight all read release-excludes.sh.
 X="$HERE/release-excludes.sh"
 same() { if [[ "$2" == "$3" ]]; then echo "ok   - $1"; else echo "FAIL - $1"; echo "       got: $2 / want: $3"; fails=$((fails + 1)); fi; }
-same "release-excludes.sh leaves docs out by default" "$("$X" | grep -cx docs)" "1"
-same "release-excludes.sh --ship-docs keeps docs" "$("$X" --ship-docs | grep -cx docs)" "0"
+same "release-excludes.sh leaves docs out by default" "$("$X" | grep -cx /docs)" "1"
+same "release-excludes.sh --ship-docs keeps docs" "$("$X" --ship-docs | grep -cx /docs)" "0"
 for f in "$HERE/../.github/workflows/plugin-release.yml" "$HERE/package.sh" "$PRE"; do
   same "$(basename "$f") reads release-excludes.sh" "$(grep -c 'release-excludes.sh' "$f" | sed 's/^[1-9][0-9]*$/yes/')" "yes"
 done
