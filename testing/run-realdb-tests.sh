@@ -13,7 +13,7 @@
 # Starts a throwaway database container (official image, pinned by digest, data on tmpfs, no host files mounted) and
 # runs testing/run-plugin-tests.sh <PluginName> with DB_DRIVER=mysql|postgres in a throwaway PHP container built
 # from the kb-suite dev image (stock Kanboard plus sodium; it has pdo_mysql and pdo_pgsql, which the host PHP may
-# lack) plus php84-tokenizer and opcache.save_comments=1 for PHPUnit. Both share an internal Docker network (no route out)
+# lack) plus ext-tokenizer and opcache.save_comments=1 for PHPUnit. Both share an internal Docker network (no route out)
 # and are removed afterwards (both run with --rm; cleanup only stops them, so nothing calls `docker rm`). Only testing/run-plugin-tests.sh, the Kanboard source (KB_SRC) and the plugin are mounted, all
 # read-only (so is kanboard-src/.git: nothing in the container can plant a hook that later runs on the host). The
 # paths a run regenerates, kanboard-src/tests/plugin-bootstrap.php and PHPUnit's tests/.phpunit.result.cache, are
@@ -162,11 +162,13 @@ if [[ -z "$KB_IMAGE" ]]; then
   build_once "$KB_IMAGE" "$sodium"
 fi
 
-# PHPUnit needs ext-tokenizer, which the Kanboard image leaves out (Alpine package, same repository as php84-sodium),
+# PHPUnit needs ext-tokenizer, which the Kanboard image leaves out (Alpine package, same repository as the sodium one),
 # and doc comments: the image sets opcache.save_comments=0, which hides @dataProvider from PHPUnit. No memory cap: the
-# image's 128M is a web-request limit, and big suites (Steward peaks near 118 MB) outgrow it.
+# image's 128M is a web-request limit, and big suites (Steward peaks near 118 MB) outgrow it. The package prefix and
+# conf.d path come from the image's own PHP (php85 on v1.2.58), and the build fails if tokenizer does not load.
 php_dockerfile="FROM $KB_IMAGE
-RUN apk add --no-cache php84-tokenizer && printf 'opcache.save_comments=1\\nmemory_limit=-1\\n' > /etc/php84/conf.d/zz-realdb-tests.ini"
+RUN p=\"php\$(php -r 'echo PHP_MAJOR_VERSION, PHP_MINOR_VERSION;')\" && apk add --no-cache \"\$p-tokenizer\" \\
+ && printf 'opcache.save_comments=1\\nmemory_limit=-1\\n' > \"/etc/\$p/conf.d/zz-realdb-tests.ini\" && php -m | grep -qx tokenizer"
 # KB_IMAGE's id joins the hash, so a rebuilt KB_IMAGE under the same name gets a new PHP image too.
 php_image="realdb-php:$(printf '%s\n%s' "$php_dockerfile" "$(docker image inspect --format '{{.Id}}' "$KB_IMAGE" 2>/dev/null)" | hash12)"
 build_once "$php_image" "$php_dockerfile"

@@ -1,5 +1,6 @@
 # Dev image for kb-suite: stock Kanboard plus PHP's sodium extension, which Vault needs.
 # The base is pinned by digest (the tag alone could be re-pushed); the tag stays for readers.
-# The upgrade keeps every php84 package on one version, so the core and php84-sodium match.
+# The Alpine package prefix comes from the image's own PHP (v1.2.58 ships 8.5), so core and sodium always match,
+# and the build fails if sodium does not load.
 FROM kanboard/kanboard:v1.2.58@sha256:51a912ecd3b6df0cca2cfb521edb2cb92462c59fff427a4938465178b1f54d19
-RUN apk upgrade --no-cache php84 'php84-*' && apk add --no-cache php84-sodium
+RUN p="php$(php -r 'echo PHP_MAJOR_VERSION, PHP_MINOR_VERSION;')" && apk add --no-cache "$p-sodium" && php -m | grep -qx sodium

@@ -32,7 +32,7 @@ case "$1" in
     [[ "$*" == *--format* || "$*" == *-f\ * ]] && echo "sha256:fake-$img"
     exit 0 ;;
   build)
-    cat > /dev/null
+    cat >> "$DOCKER_LOG.recipes"
     while [[ $# -gt 0 ]]; do [[ "$1" == -t ]] && { echo "$2" >> "$DOCKER_IMAGES"; shift; }; shift; done ;;
 esac
 exit 0
@@ -68,7 +68,18 @@ run_once changed.log env
 n="$(builds changed.log)"
 [[ "$n" == 2 ]] && pass "a changed Dockerfile.sodium rebuilds" || fail "a changed Dockerfile.sodium rebuilds" "$(cat "$TMP/changed.log")"
 
-# 5. Cleanup never calls docker rm; both containers run with --rm and are stopped; the network is removed.
+# 5. Every recipe sent to docker build takes its Alpine PHP prefix from the image's own PHP: a hardcoded php84
+#    installs packages the base's PHP 8.5 never loads (no tokenizer for PHPUnit, no sodium for Vault).
+recipes="$(cat "$TMP"/first.log.recipes)"
+if grep -qE 'php8[0-9]' <<<"$recipes"; then
+  fail "no build recipe hardcodes a PHP version" "$(grep -nE 'php8[0-9]' <<<"$recipes")"
+else
+  pass "no build recipe hardcodes a PHP version"
+fi
+grep -q 'sodium' <<<"$recipes" && grep -q 'tokenizer' <<<"$recipes" \
+  && pass "the recipes install sodium and tokenizer" || fail "the recipes install sodium and tokenizer" "$recipes"
+
+# 6. Cleanup never calls docker rm; both containers run with --rm and are stopped; the network is removed.
 all="$(cat "$TMP"/*.log)"
 if grep -qE '^docker (rm|container rm|container remove)( |$)' <<<"$all"; then
   fail "cleanup issues no docker rm" "$(grep -E '^docker (container )?r' <<<"$all")"
